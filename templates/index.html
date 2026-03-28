@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>PhotoID Studio — Passport Photo Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.css" rel="stylesheet"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
+  <style>
+    :root {
+      --bg:        #f5f7fb;
+      --surface:   #ffffff;
+      --surface2:  #f0f2f8;
+      --indigo:    #4f46e5;
+      --indigo-dk: #3730a3;
+      --indigo-lt: #eef2ff;
+      --indigo-md: #818cf8;
+      --text:      #111827;
+      --text-2:    #4b5563;
+      --text-3:    #9ca3af;
+      --border:    #e5e7eb;
+      --border-dk: #d1d5db;
+      --shadow-sm: 0 1px 3px rgba(0,0,0,.06), 0 1px 2px rgba(0,0,0,.04);
+      --shadow-lg: 0 16px 48px rgba(79,70,229,.12), 0 4px 12px rgba(0,0,0,.06);
+      --radius:    14px;
+      --radius-sm: 9px;
+      --ease:      cubic-bezier(.4,0,.2,1);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 32px 16px 48px;
+      background-image:
+        radial-gradient(ellipse 70% 50% at 10% 0%, rgba(79,70,229,.07) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 40% at 90% 100%, rgba(129,140,248,.06) 0%, transparent 70%);
+    }
+
+    /* NAV */
+    .nav {
+      width: 100%;
+      max-width: 960px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 28px;
+      animation: slideDown .45s var(--ease) both;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+    }
+
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, var(--indigo), var(--indigo-md));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 4px 12px rgba(79,70,229,.35);
+    }
+    .logo-icon svg { width: 18px; height: 18px; fill: #fff; }
+
+    .logo-name { font-weight: 700; font-size: 15px; color: var(--text); letter-spacing: -.3px; }
+    .logo-name em { color: var(--indigo); font-style: normal; }
+
+    .nav-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11.5px; font-weight: 600; color: var(--indigo);
+      background: var(--indigo-lt); border: 1px solid rgba(79,70,229,.2);
+      padding: 5px 12px; border-radius: 999px;
+    }
+    .nav-badge::before {
+      content: ''; width: 6px; height: 6px;
+      background: var(--indigo); border-radius: 50%;
+      animation: blink 2s ease infinite;
+    }
+
+    /* CARD */
+    .card {
+      width: 100%; max-width: 960px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      overflow: hidden;
+      animation: fadeUp .55s var(--ease) .1s both;
+    }
+
+    /* FORM SIDE */
+    .form-side {
+      padding: 36px 40px;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .panel-heading {
+      font-size: 18px; font-weight: 700; letter-spacing: -.4px; color: var(--text);
+    }
+    .panel-heading small {
+      display: block; font-size: 12.5px; font-weight: 400;
+      color: var(--text-3); margin-top: 3px; letter-spacing: 0;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 8px; }
+
+    .field-label {
+      font-size: 11.5px; font-weight: 600; color: var(--text-2);
+      letter-spacing: .5px; text-transform: uppercase;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .field-label svg { width: 13px; height: 13px; opacity: .55; flex-shrink: 0; }
+
+    /* Upload */
+    .upload-zone {
+      border: 1.5px dashed var(--border-dk);
+      border-radius: var(--radius-sm);
+      background: var(--surface2);
+      padding: 26px 20px;
+      text-align: center;
+      cursor: pointer;
+      position: relative;
+      transition: border-color .22s var(--ease), background .22s var(--ease), box-shadow .22s var(--ease);
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--indigo);
+      background: var(--indigo-lt);
+      box-shadow: 0 0 0 4px rgba(79,70,229,.08);
+    }
+    .upload-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .upload-icon-wrap {
+      width: 44px; height: 44px;
+      background: linear-gradient(135deg, var(--indigo), var(--indigo-md));
+      border-radius: 12px; display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 12px;
+      box-shadow: 0 6px 16px rgba(79,70,229,.3);
+      transition: transform .2s var(--ease);
+    }
+    .upload-zone:hover .upload-icon-wrap { transform: translateY(-2px); }
+    .upload-icon-wrap svg { width: 20px; height: 20px; fill: #fff; }
+    .upload-title { font-size: 13.5px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+    .upload-sub { font-size: 12px; color: var(--text-3); line-height: 1.5; }
+    .upload-file-name { display: none; margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--indigo); }
+
+    /* Swatches */
+    .swatch-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .swatch {
+      width: 28px; height: 28px; border-radius: 8px;
+      border: 2px solid transparent;
+      cursor: pointer; outline: 2.5px solid transparent; outline-offset: 2px;
+      transition: transform .16s var(--ease), box-shadow .16s var(--ease), outline-color .16s;
+    }
+    .swatch:hover { transform: scale(1.13); box-shadow: 0 3px 10px rgba(0,0,0,.15); }
+    .swatch.active { outline-color: var(--indigo); box-shadow: 0 0 0 3px rgba(79,70,229,.18); }
+
+    .color-custom { display: flex; align-items: center; gap: 7px; margin-left: 2px; }
+    .color-custom input[type="color"] {
+      width: 28px; height: 28px; border: 2px solid var(--border);
+      border-radius: 8px; padding: 2px; cursor: pointer;
+      transition: border-color .2s;
+    }
+    .color-custom input[type="color"]:hover { border-color: var(--indigo); }
+    .color-custom span { font-size: 11px; color: var(--text-3); font-weight: 500; }
+
+    /* Select */
+    .select-wrap { position: relative; }
+    .select-wrap select {
+      width: 100%; padding: 10px 42px 10px 14px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 13.5px; font-weight: 500; color: var(--text);
+      background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm); appearance: none; cursor: pointer;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    .select-wrap select:focus {
+      outline: none; border-color: var(--indigo);
+      box-shadow: 0 0 0 3px rgba(79,70,229,.12);
+    }
+    .sel-arrow {
+      position: absolute; right: 14px; top: 50%; transform: translateY(-50%);
+      pointer-events: none; color: var(--text-3);
+    }
+
+    /* Stepper */
+    .stepper {
+      display: inline-flex; align-items: center;
+      border: 1.5px solid var(--border); border-radius: var(--radius-sm);
+      overflow: hidden; background: var(--surface);
+    }
+    .step-btn {
+      width: 40px; height: 40px; background: none; border: none;
+      font-size: 20px; color: var(--text-2); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background .16s, color .16s; user-select: none;
+    }
+    .step-btn:hover { background: var(--indigo-lt); color: var(--indigo); }
+    .step-divider { width: 1px; height: 40px; background: var(--border); flex-shrink: 0; }
+    .step-val {
+      width: 56px; height: 40px; border: none; text-align: center;
+      font-family: 'Plus Jakarta Sans', sans-serif; font-size: 15px;
+      font-weight: 700; color: var(--text); background: var(--surface);
+    }
+    .step-val:focus { outline: none; }
+    .step-val::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    /* Generate btn */
+    .btn-generate {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      width: 100%; padding: 13px 20px;
+      background: linear-gradient(135deg, var(--indigo) 0%, #6366f1 100%);
+      color: #fff; border: none; border-radius: var(--radius-sm);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 13.5px; font-weight: 700; letter-spacing: .2px;
+      cursor: pointer; position: relative; overflow: hidden;
+      box-shadow: 0 4px 18px rgba(79,70,229,.35);
+      transition: transform .2s var(--ease), box-shadow .2s var(--ease);
+    }
+    .btn-generate::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, #6366f1, var(--indigo-dk));
+      opacity: 0; transition: opacity .25s;
+    }
+    .btn-generate:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(79,70,229,.42); }
+    .btn-generate:hover::before { opacity: 1; }
+    .btn-generate:active { transform: translateY(0); }
+    .btn-generate > * { position: relative; z-index: 1; }
+    .btn-generate svg { width: 17px; height: 17px; fill: rgba(255,255,255,.9); }
+
+    /* PREVIEW SIDE */
+    .preview-side {
+      padding: 36px 40px;
+      background: linear-gradient(160deg, #f8f9ff 0%, #f0f2fb 100%);
+      display: flex; flex-direction: column; align-items: center;
+    }
+
+    .preview-bar {
+      width: 100%; display: flex; align-items: center;
+      justify-content: space-between; margin-bottom: 28px;
+    }
+    .preview-bar-title { font-size: 14px; font-weight: 700; color: var(--text-2); }
+
+    .live-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 11px; font-weight: 600; color: #059669;
+      background: #ecfdf5; border: 1px solid #a7f3d0;
+      padding: 3px 10px; border-radius: 999px;
+    }
+    .live-badge::before {
+      content: ''; width: 5px; height: 5px;
+      background: #10b981; border-radius: 50%;
+      animation: blink 1.8s ease infinite;
+    }
+
+    /* Preview frame */
+    .preview-wrap {
+      display: flex; align-items: center; justify-content: center;
+      flex: 1; width: 100%;
+    }
+
+    #previewBox {
+      width: 176px; height: 228px;
+      background: #fff; border-radius: 3px; overflow: hidden;
+      position: relative; display: flex; align-items: center; justify-content: center;
+      transition: width .3s var(--ease), height .3s var(--ease),
+                  background-color .25s var(--ease), box-shadow .3s var(--ease);
+      box-shadow:
+        0 0 0 1px rgba(0,0,0,.09),
+        0 8px 32px rgba(0,0,0,.14),
+        0 2px 8px rgba(0,0,0,.06);
+    }
+
+    #previewBox.is-empty::before {
+      content: '';
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(79,70,229,.05) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(79,70,229,.05) 1px, transparent 1px);
+      background-size: 20px 20px;
+      pointer-events: none; z-index: 0;
+    }
+
+    .fc { position: absolute; width: 13px; height: 13px; border-color: var(--indigo); border-style: solid; pointer-events: none; z-index: 3; }
+    .fc.tl { top: -1px; left: -1px; border-width: 2px 0 0 2px; }
+    .fc.tr { top: -1px; right: -1px; border-width: 2px 2px 0 0; }
+    .fc.bl { bottom: -1px; left: -1px; border-width: 0 0 2px 2px; }
+    .fc.br { bottom: -1px; right: -1px; border-width: 0 2px 2px 0; }
+
+    .empty-state {
+      display: flex; flex-direction: column; align-items: center;
+      gap: 10px; padding: 20px; text-align: center;
+      position: relative; z-index: 1;
+    }
+    .empty-icon {
+      width: 48px; height: 48px;
+      background: linear-gradient(135deg, #e5e7eb, #d1d5db);
+      border-radius: 13px; display: flex; align-items: center; justify-content: center;
+    }
+    .empty-icon svg { width: 22px; height: 22px; fill: var(--text-3); }
+    .empty-label { font-size: 11.5px; color: var(--text-3); font-weight: 500; line-height: 1.6; }
+
+    #previewImg {
+      width: 100%; height: 100%; object-fit: cover;
+      display: none; position: relative; z-index: 1;
+    }
+
+    .crop-bar { width: 100%; margin-top: 12px; display: none; }
+    .btn-crop {
+      width: 100%; padding: 9px 16px;
+      background: var(--surface); border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 12.5px; font-weight: 600; color: var(--indigo);
+      cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 7px;
+      transition: border-color .2s, background .2s, box-shadow .2s;
+    }
+    .btn-crop:hover {
+      border-color: var(--indigo); background: var(--indigo-lt);
+      box-shadow: 0 0 0 3px rgba(79,70,229,.1);
+    }
+    .btn-crop svg { width: 13px; height: 13px; }
+
+    /* Meta card */
+    .meta-card {
+      margin-top: 18px; width: 100%;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 13px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: var(--shadow-sm);
+    }
+    .meta-left { display: flex; align-items: center; gap: 10px; }
+    .meta-dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--indigo), var(--indigo-md));
+    }
+    .meta-type { font-size: 13px; font-weight: 700; color: var(--text); }
+    .meta-sub  { font-size: 11px; color: var(--text-3); margin-top: 1px; }
+    .meta-dims {
+      font-size: 12px; font-weight: 700; color: var(--indigo);
+      background: var(--indigo-lt); padding: 3px 10px;
+      border-radius: 6px; letter-spacing: .3px;
+    }
+
+    /* FOOTER */
+    .footer {
+      margin-top: 22px; width: 100%; max-width: 960px;
+      display: flex; align-items: center; justify-content: space-between; padding: 0 2px;
+      animation: fadeUp .6s var(--ease) .25s both;
+    }
+    .footer-copy { font-size: 12px; color: var(--text-3); font-weight: 500; }
+    .footer-links { display: flex; gap: 18px; }
+    .footer-links a {
+      font-size: 12px; color: var(--text-3); text-decoration: none;
+      font-weight: 500; transition: color .2s;
+    }
+    .footer-links a:hover { color: var(--indigo); }
+
+    /* ANIMATIONS */
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes blink {
+      0%,100% { opacity: 1; transform: scale(1); }
+      50%      { opacity: .4; transform: scale(.75); }
+    }
+
+    /* RESPONSIVE */
+    @media (max-width: 680px) {
+      body { padding: 20px 12px 40px; }
+      .nav { margin-bottom: 20px; }
+      .card { grid-template-columns: 1fr; }
+      .form-side { border-right: none; border-bottom: 1px solid var(--border); padding: 28px 22px; }
+      .preview-side { padding: 28px 22px; }
+      .footer { flex-direction: column; gap: 12px; text-align: center; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <a class="logo" href="#">
+    <div class="logo-icon">
+      <svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2zm-7 14a5 5 0 110-10 5 5 0 010 10zm0-8a3 3 0 100 6 3 3 0 000-6z"/></svg>
+    </div>
+    <span class="logo-name">Photo<em>ID</em> Studio</span>
+  </a>
+  <span class="nav-badge">Free Tool</span>
+</nav>
+
+<!-- CARD -->
+<div class="card">
+
+  <!-- FORM -->
+  <div class="form-side">
+    <div class="panel-heading">
+      Create Your Photo
+      <small>Fill in the options below and generate your sheet</small>
+    </div>
+
+    <form action="/process" method="POST" enctype="multipart/form-data">
+      <input type="hidden" name="cropped_image" id="cropped_image">
+
+      <!-- Upload -->
+      <div class="field" style="margin-bottom:20px">
+        <div class="field-label">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Upload Photo
+        </div>
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" name="image" id="imageInput" accept="image/*" required>
+          <div class="upload-icon-wrap">
+            <svg viewBox="0 0 24 24"><path d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/></svg>
+          </div>
+          <div class="upload-title">Drop your photo here</div>
+          <div class="upload-sub">JPG, PNG or HEIC · Max 10 MB</div>
+          <div class="upload-file-name" id="uploadFileName"></div>
+        </div>
+      </div>
+
+      <!-- BG Color -->
+      <div class="field" style="margin-bottom:20px">
+        <div class="field-label">
+          <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>
+          Background Color
+        </div>
+        <div class="swatch-row">
+          <div class="swatch active" style="background:#ffffff;box-shadow:inset 0 0 0 1px #e5e7eb" data-color="#ffffff" title="White"></div>
+          <div class="swatch" style="background:#dbeafe" data-color="#dbeafe" title="Sky Blue"></div>
+          <div class="swatch" style="background:#f3f4f6" data-color="#f3f4f6" title="Light Grey"></div>
+          <div class="swatch" style="background:#fce7f3" data-color="#fce7f3" title="Soft Pink"></div>
+          <div class="swatch" style="background:#ecfdf5" data-color="#ecfdf5" title="Mint"></div>
+          <div class="color-custom">
+            <input type="color" name="bgcolor" id="bgcolor" value="#ffffff" title="Pick custom color">
+            <span>Custom</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Size -->
+      <div class="field" style="margin-bottom:20px">
+        <div class="field-label">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+          Photo Size
+        </div>
+        <div class="select-wrap">
+          <select name="size" id="size">
+            <option value="passport">🪪  Passport — 35 × 45 mm</option>
+            <option value="visa">✈️  Visa — 50 × 50 mm</option>
+            <option value="normal">🖼  Normal — 60 × 70 mm</option>
+          </select>
+          <svg class="sel-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+      </div>
+
+      <!-- Copies -->
+      <div class="field" style="margin-bottom:28px">
+        <div class="field-label">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 7v8a2 2 0 002 2h6M8 7V5a2 2 0 012-2h4.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V15a2 2 0 01-2 2h-2M8 7H6a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2v-2"/></svg>
+          Number of Copies
+        </div>
+        <div class="stepper">
+          <button type="button" class="step-btn" id="minus">−</button>
+          <div class="step-divider"></div>
+          <input type="number" class="step-val" name="copies" id="copiesInput" value="4" min="1" max="20">
+          <div class="step-divider"></div>
+          <button type="button" class="step-btn" id="plus">+</button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn-generate">
+        <svg viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+        <span>Generate Photo Sheet</span>
+      </button>
+    </form>
+  </div>
+
+  <!-- PREVIEW -->
+  <div class="preview-side">
+    <div class="preview-bar">
+      <span class="preview-bar-title">Live Preview</span>
+      <span class="live-badge">Live</span>
+    </div>
+
+    <div class="preview-wrap">
+      <div id="previewBox" class="is-empty">
+        <div class="fc tl"></div>
+        <div class="fc tr"></div>
+        <div class="fc bl"></div>
+        <div class="fc br"></div>
+
+        <div class="empty-state" id="emptyState">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          </div>
+          <div class="empty-label">Upload a photo<br>to see live preview</div>
+        </div>
+
+        <img id="previewImg" src="" alt="Preview">
+      </div>
+    </div>
+
+    <div class="crop-bar" id="cropBar">
+      <button type="button" class="btn-crop" id="cropBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="var(--indigo)" stroke-width="2"><path d="M6.13 1L6 16a2 2 0 002 2h15M1 6.13l15-.13"/></svg>
+        Confirm Crop
+      </button>
+    </div>
+
+    <div class="meta-card">
+      <div class="meta-left">
+        <div class="meta-dot"></div>
+        <div>
+          <div class="meta-type" id="metaType">Passport</div>
+          <div class="meta-sub" id="metaSub">Standard format</div>
+        </div>
+      </div>
+      <div class="meta-dims" id="metaDims">35 × 45 mm</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <span class="footer-copy">© 2025 PhotoID Studio — Professional Photo Generator</span>
+  <div class="footer-links">
+    <a href="#">Privacy</a>
+    <a href="#">Terms</a>
+    <a href="#">Help</a>
+  </div>
+</footer>
+
+<script>
+  let cropper = null;
+
+  const sizes = {
+    passport: { w: "176px", h: "228px", ratio: 35/45, label: "Passport", sub: "Standard format", dims: "35 × 45 mm" },
+    visa:     { w: "220px", h: "220px", ratio: 1,      label: "Visa",     sub: "Square format",   dims: "50 × 50 mm" },
+    normal:   { w: "216px", h: "252px", ratio: NaN,    label: "Normal",   sub: "Portrait format", dims: "60 × 70 mm" }
+  };
+
+  const box      = document.getElementById("previewBox");
+  const img      = document.getElementById("previewImg");
+  const empty    = document.getElementById("emptyState");
+  const cropBar  = document.getElementById("cropBar");
+  const zone     = document.getElementById("uploadZone");
+
+  /* Drag over */
+  zone.addEventListener("dragover", e => { e.preventDefault(); zone.classList.add("drag-over"); });
+  zone.addEventListener("dragleave", () => zone.classList.remove("drag-over"));
+  zone.addEventListener("drop", () => zone.classList.remove("drag-over"));
+
+  /* Upload */
+  document.getElementById("imageInput").addEventListener("change", function(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const fname = document.getElementById("uploadFileName");
+    fname.textContent = "📎 " + file.name;
+    fname.style.display = "block";
+
+    const url = URL.createObjectURL(file);
+    if (cropper) { cropper.destroy(); cropper = null; }
+
+    img.src = url;
+    img.style.display = "block";
+    empty.style.display = "none";
+    box.classList.remove("is-empty");
+    cropBar.style.display = "block";
+
+    const size = document.getElementById("size").value;
+    const ratio = sizes[size].ratio;
+
+    cropper = new Cropper(img, {
+      aspectRatio: isNaN(ratio) ? NaN : ratio,
+      viewMode: 1, movable: true, zoomable: true, scalable: true, autoCropArea: 1
+    });
+
+    applySize();
+  });
+
+  /* Color swatches */
+  document.querySelectorAll(".swatch").forEach(sw => {
+    sw.addEventListener("click", function() {
+      document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
+      this.classList.add("active");
+      document.getElementById("bgcolor").value = this.dataset.color;
+      box.style.backgroundColor = this.dataset.color;
+    });
+  });
+
+  document.getElementById("bgcolor").addEventListener("input", function() {
+    document.querySelectorAll(".swatch").forEach(s => s.classList.remove("active"));
+    box.style.backgroundColor = this.value;
+  });
+
+  /* Size */
+  document.getElementById("size").addEventListener("change", function() {
+    const m = sizes[this.value];
+    if (cropper) cropper.setAspectRatio(isNaN(m.ratio) ? NaN : m.ratio);
+    applySize();
+  });
+
+  function applySize() {
+    const m = sizes[document.getElementById("size").value];
+    box.style.width  = m.w;
+    box.style.height = m.h;
+    document.getElementById("metaType").textContent = m.label;
+    document.getElementById("metaSub").textContent  = m.sub;
+    document.getElementById("metaDims").textContent = m.dims;
+  }
+
+  /* Stepper */
+  document.getElementById("minus").addEventListener("click", () => {
+    const i = document.getElementById("copiesInput");
+    if (+i.value > 1) i.value = +i.value - 1;
+  });
+  document.getElementById("plus").addEventListener("click", () => {
+    const i = document.getElementById("copiesInput");
+    if (+i.value < 20) i.value = +i.value + 1;
+  });
+
+  /* Crop */
+  document.getElementById("cropBtn").addEventListener("click", function() {
+    if (!cropper) return;
+    document.getElementById("cropped_image").value = cropper.getCroppedCanvas().toDataURL("image/png");
+    const orig = this.innerHTML;
+    this.innerHTML = "✅ Cropped!";
+    this.style.cssText = "color:#059669;border-color:#10b981;background:#ecfdf5;width:100%;padding:9px 16px;font-family:inherit;font-size:12.5px;font-weight:600;border-radius:9px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
+    setTimeout(() => { this.innerHTML = orig; this.style.cssText = ""; }, 2000);
+  });
+
+  applySize();
+</script>
+</body>
+</html>
